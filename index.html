@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#70c5ce">
+<link rel="icon" type="image/jpeg" href="Logo.jpeg">
+<link rel="apple-touch-icon" href="Logo.jpeg">
+<title>Flappy Bird</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    position: fixed;
+    inset: 0;
+    background: #70c5ce;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    touch-action: none;
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { font-family: inherit; }
+  #game { display: block; }
+  #score {
+    position: fixed;
+    top: calc(14px + env(safe-area-inset-top));
+    left: 0; right: 0;
+    text-align: center;
+    font-size: 52px;
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 2px 2px 0 rgba(0,0,0,.35), -1px -1px 0 rgba(0,0,0,.2);
+    pointer-events: none;
+    z-index: 5;
+    transition: transform .15s;
+  }
+  #score.pop { transform: scale(1.25); }
+  #panel {
+    position: fixed;
+    left: 16px; right: 16px;
+    top: 17%;
+    text-align: center;
+    color: #fff;
+    pointer-events: none;
+    text-shadow: 2px 2px 0 rgba(0,0,0,.4);
+    z-index: 5;
+  }
+  #panel h1 { font-size: 38px; font-weight: 800; letter-spacing: 1px; margin-bottom: 10px; }
+  #panel p { font-size: 19px; font-weight: 700; line-height: 1.45; }
+  .hidden { display: none !important; }
+
+  /* Upar ke chhote buttons */
+  #soundBtn, #pauseBtn {
+    position: fixed;
+    top: calc(10px + env(safe-area-inset-top));
+    z-index: 30;
+    min-height: 48px;
+    border-radius: 999px;
+    border: 2px solid rgba(255,255,255,.75);
+    background: rgba(0,0,0,.28);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+  #soundBtn { right: 12px; padding: 10px 16px; z-index: 15; }
+  #pauseBtn {
+    left: 12px; width: 48px; padding: 0;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  #pauseBtn span { width: 4px; height: 18px; border-radius: 2px; background: #fff; }
+
+  /* Splash / Loading */
+  #splash {
+    position: fixed; inset: 0; z-index: 40;
+    pointer-events: none;
+    transition: opacity .25s;
+    color: #fff; text-align: center;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(170,215,228,.28);
+    backdrop-filter: blur(14px) saturate(1.15);
+    -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  }
+  #splash.fade { opacity: 0; }
+  #splashIcon {
+    display: block;
+    width: min(44vw, 200px);
+    margin: 0;
+    border-radius: 22%;
+    box-shadow: 0 12px 32px rgba(0,0,0,.28);
+  }
+  #loadWrap {
+    position: absolute; left: 15%; right: 15%; bottom: 14%;
+    height: 70px;
+  }
+  #loadBird {
+    position: absolute; left: 0%; bottom: 20px;
+    width: 48px; height: 36px;
+    animation: loadBob .38s ease-in-out infinite alternate;
+  }
+  @keyframes loadBob {
+    from { transform: translateX(-50%) translateY(0) rotate(-3deg); }
+    to { transform: translateX(-50%) translateY(-7px) rotate(3deg); }
+  }
+  .bird-wing {
+    transform-box: fill-box;
+    transform-origin: 85% 50%;
+    animation: wingFlap .14s ease-in-out infinite alternate;
+  }
+  @keyframes wingFlap {
+    from { transform: rotate(24deg); }
+    to { transform: rotate(-30deg); }
+  }
+  #loadBar {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 14px; border-radius: 999px;
+    background: rgba(255,255,255,.35);
+    border: 2px solid rgba(255,255,255,.7);
+    overflow: hidden;
+  }
+  #loadFill { height: 100%; width: 0%; background: #74bf2e; border-radius: 999px; }
+
+  /* Menu */
+  #menu { position: fixed; inset: 0; z-index: 15; pointer-events: none; color: #fff; }
+  #menu .menu-inner { position: absolute; top: 15%; left: 16px; right: 16px; text-align: center; }
+  #menu h1 { font-size: 40px; font-weight: 800; letter-spacing: 1px; text-shadow: 2px 2px 0 rgba(0,0,0,.4); margin-bottom: 12px; }
+  #bestBadge {
+    display: inline-block; padding: 6px 16px; margin-bottom: 22px;
+    border-radius: 999px; background: rgba(0,0,0,.3);
+    border: 2px solid rgba(255,255,255,.6);
+    font-size: 16px; font-weight: 800;
+  }
+  #menu .hint { margin-top: 16px; font-size: 15px; font-weight: 700; text-shadow: 1px 1px 0 rgba(0,0,0,.4); }
+  #menu .menu-seg { margin: 0 auto 14px; width: min(300px, 80vw); }
+  #menu .menu-seg button { pointer-events: auto; background: rgba(255,255,255,.92); }
+  #menu .menu-seg button.active { background: #5aa832; border-color: #2f6316; color: #fff; }
+
+  /* Buttons */
+  .btn {
+    display: block; width: min(260px, 72vw); min-height: 52px;
+    margin: 10px auto 0; padding: 12px 18px;
+    border-radius: 12px; border: 2px solid #b35c00;
+    background: #fdf6d8; color: #5a3d00;
+    font-size: 17px; font-weight: 800;
+    pointer-events: auto; touch-action: manipulation; cursor: pointer;
+  }
+  .btn.big { background: #74bf2e; border-color: #2f6316; color: #fff; font-size: 20px; min-height: 58px; }
+  .btn.danger { background: #fff; border-color: #c0392b; color: #c0392b; }
+  .btn:active { transform: scale(.97); }
+
+  /* Screens aur cards */
+  .screen { position: fixed; inset: 0; z-index: 20; }
+  .dim { position: absolute; inset: 0; background: rgba(10,20,30,.45); }
+  .card {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    width: min(88vw, 340px); max-height: 92%;
+    overflow-y: auto;
+    background: #fdf6d8; border: 3px solid #b35c00; border-radius: 16px;
+    padding: 20px 18px calc(18px + env(safe-area-inset-bottom));
+    text-align: center; color: #5a3d00;
+  }
+  .card { animation: cardIn .25s ease-out; }
+  @keyframes cardIn { from { opacity: 0; transform: translate(-50%,-46%); } to { opacity: 1; transform: translate(-50%,-50%); } }
+  .sheet { animation: sheetIn .25s ease-out; }
+  @keyframes sheetIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+  .card h2 { font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+  .levelTag { font-size: 13px; font-weight: 800; letter-spacing: 1.5px; color: #9a7414; margin-bottom: 6px; }
+  .card .btn { width: 100%; }
+  .badge {
+    display: inline-block; padding: 4px 14px; margin-bottom: 8px;
+    border-radius: 999px; background: #e74c3c; color: #fff;
+    font-size: 13px; font-weight: 800; letter-spacing: 1px;
+  }
+  .medal {
+    width: 72px; height: 72px; margin: 8px auto 2px;
+    border-radius: 50%; border: 3px solid rgba(0,0,0,.35);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 34px; color: rgba(0,0,0,.55); background: #b8b8b8;
+  }
+  #medalName { font-weight: 800; font-size: 14px; margin-bottom: 10px; }
+  .scoreRows { display: flex; justify-content: space-around; font-size: 17px; margin-bottom: 6px; }
+  .scoreRows b { font-size: 24px; }
+
+  /* Game Over redesign */
+  #overScr .card {
+    background: linear-gradient(180deg, #fff8e1 0%, #fdf0c4 100%);
+    border: 3px solid #b35c00;
+    border-radius: 24px;
+    box-shadow: 0 18px 44px rgba(0,0,0,.38), inset 0 2px 0 rgba(255,255,255,.75);
+    padding-top: 26px;
+  }
+  #overScr .card h2 {
+    font-size: 32px; letter-spacing: 2px; color: #7a4a00;
+    text-shadow: 0 2px 0 rgba(255,255,255,.65);
+    margin-bottom: 10px;
+  }
+  #overScr .levelTag {
+    display: inline-block; padding: 4px 16px; border-radius: 999px;
+    background: #b35c00; color: #fff; letter-spacing: 2px; margin-bottom: 4px;
+    box-shadow: 0 3px 8px rgba(179,92,0,.4);
+  }
+  #overScr .medal {
+    width: 84px; height: 84px; font-size: 40px; position: relative;
+    border: 3px solid rgba(0,0,0,.35);
+    box-shadow: inset 0 -6px 10px rgba(0,0,0,.22), inset 0 4px 8px rgba(255,255,255,.5), 0 6px 14px rgba(0,0,0,.22);
+  }
+  #overScr .medal::after {
+    content: ""; position: absolute; inset: 6px; border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.75), rgba(255,255,255,0) 55%);
+    pointer-events: none;
+  }
+  #medalName { font-size: 15px; color: #8a6420; margin-bottom: 14px; }
+  #overScr .scoreRows { gap: 12px; margin-bottom: 16px; }
+  #overScr .scoreRows > div {
+    flex: 1; background: rgba(255,255,255,.72); border: 2px solid rgba(179,92,0,.45);
+    border-radius: 14px; padding: 10px 6px 8px;
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.8);
+  }
+  #overScr .scoreRows > div { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #9a7414; font-weight: 800; }
+  #overScr .scoreRows b { font-size: 32px; color: #5a3d00; line-height: 1.15; }
+  #overScr .badge { box-shadow: 0 4px 10px rgba(231,76,60,.45); animation: badgePop .45s ease-out; }
+  @keyframes badgePop { 0% { transform: scale(.4); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+  #overScr .btn.big { box-shadow: 0 6px 0 #2f6316, 0 10px 18px rgba(0,0,0,.25); }
+  #overScr .btn.big:active { transform: translateY(3px); box-shadow: 0 3px 0 #2f6316; }
+  .hint { margin-top: 10px; font-size: 13px; font-weight: 600; opacity: .75; }
+
+  /* Settings / About sheet */
+  .sheet {
+    position: absolute;
+    left: 12px; right: 12px;
+    top: calc(12px + env(safe-area-inset-top));
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    background: #fdf6d8; border: 3px solid #b35c00; border-radius: 16px;
+    color: #5a3d00; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .sheet-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 14px; border-bottom: 2px solid rgba(179,92,0,.35);
+    flex: none;
+  }
+  .sheet-head h2 { font-size: 21px; font-weight: 800; }
+  .backBtn {
+    min-height: 48px; min-width: 48px; padding: 10px 14px;
+    border-radius: 10px; border: 2px solid #b35c00;
+    background: #fff; color: #5a3d00; font-size: 16px; font-weight: 800;
+    touch-action: manipulation; cursor: pointer;
+  }
+  .sheet-body { overflow-y: auto; touch-action: pan-y; padding: 6px 16px 20px; -webkit-overflow-scrolling: touch; }
+  .sec { font-size: 13px; font-weight: 800; letter-spacing: 1.5px; color: #9a7414; margin: 18px 0 4px; }
+  .row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    min-height: 56px; padding: 8px 2px;
+    border-bottom: 1px solid rgba(179,92,0,.25);
+    font-size: 16px;
+  }
+  .row .label { font-weight: 700; }
+  .row .sub { font-size: 13px; opacity: .7; font-weight: 600; }
+  .row .val { font-weight: 800; min-width: 44px; text-align: right; }
+  .rowbtn { width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid rgba(179,92,0,.25); color: #5a3d00; font-size: 16px; font-weight: 700; min-height: 56px; padding: 8px 2px; cursor: pointer; touch-action: manipulation; }
+  .switch {
+    width: 64px; height: 36px; flex: none; position: relative;
+    border-radius: 999px; border: 2px solid rgba(0,0,0,.25);
+    background: #c9c2a8; cursor: pointer; touch-action: manipulation;
+    transition: background .2s;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 4px;
+    width: 26px; height: 26px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s;
+  }
+  .switch.on { background: #5aa832; }
+  .switch.on::after { transform: translateX(28px); }
+  .seg { display: flex; gap: 8px; flex: 1; max-width: 230px; }
+  .seg button {
+    flex: 1; min-height: 48px; border-radius: 10px;
+    border: 2px solid #b35c00; background: #fff; color: #5a3d00;
+    font-size: 14px; font-weight: 800; cursor: pointer; touch-action: manipulation;
+  }
+  .seg button.active { background: #5aa832; border-color: #2f6316; color: #fff; }
+  input[type="range"] { flex: 1; min-height: 48px; accent-color: #5aa832; touch-action: pan-y; }
+  input[type="range"]:disabled { opacity: .4; }
+  .sheet-body h3 { font-size: 17px; margin: 14px 0 6px; }
+  .sheet-body ul { margin-left: 20px; line-height: 1.6; font-size: 15px; }
+  .sheet-body p { line-height: 1.5; font-size: 15px; margin-top: 10px; }
+  .sheet-body .btn { width: 100%; margin-top: 12px; }
+  #confirmScr { z-index: 60; }
+
+  /* Rotate overlay (sirf phone par, game.js dikhata hai) */
+  #rotateScr {
+    position: fixed; inset: 0; z-index: 50;
+    background: #0b1e3a; color: #fff;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+  }
+  #rotateScr .phone-icon {
+    width: 44px; height: 72px; margin: 0 auto 18px;
+    border: 4px solid #fff; border-radius: 8px;
+    transform: rotate(90deg);
+  }
+  #rotateScr h2 { font-size: 24px; margin-bottom: 8px; }
+  #rotateScr p { font-size: 16px; opacity: .85; }
+
+  #toast {
+    position: fixed; z-index: 70;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    left: 50%; transform: translateX(-50%);
+    padding: 10px 20px; border-radius: 999px;
+    background: rgba(0,0,0,.82); color: #fff;
+    font-size: 14px; font-weight: 700; white-space: nowrap;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="score" class="hidden">0</div>
+<button id="pauseBtn" class="hidden" type="button" aria-label="Pause"><span></span><span></span></button>
+<button id="soundBtn" type="button" aria-label="Toggle sound">♪ On</button>
+<div id="panel" class="hidden">
+  <h1 id="title">GET READY!</h1>
+  <p id="text">Tap to flap</p>
+</div>
+
+<div id="splash">
+  <img id="splashIcon" src="Logo.jpeg" alt="Flappy Bird app icon">
+  <div id="loadWrap">
+    <div id="loadBird">
+      <svg viewBox="0 0 64 48" width="48" height="36" aria-hidden="true">
+        <path d="M7 27 L20 21 L17 34 Z" fill="#e8830c" stroke="#b35c00" stroke-width="1.6" stroke-linejoin="round"/>
+        <ellipse cx="34" cy="26" rx="20" ry="15" fill="#ffc93c" stroke="#b35c00" stroke-width="2"/>
+        <ellipse cx="40" cy="32" rx="11" ry="7" fill="#fff3d6"/>
+        <g class="bird-wing"><ellipse cx="27" cy="26" rx="13" ry="7" fill="#f28c13" stroke="#b35c00" stroke-width="1.8"/></g>
+        <path d="M30 12 q1 -7 6 -8 q-1 4 0 6 q3 -3 6 -2 q-3 3 -4 5 Z" fill="#f28c13" stroke="#b35c00" stroke-width="1.4" stroke-linejoin="round"/>
+        <circle cx="44" cy="21" r="5.2" fill="#fff" stroke="#b35c00" stroke-width="1.4"/>
+        <circle cx="45.8" cy="21" r="2.4" fill="#222"/>
+        <circle cx="46.6" cy="20.1" r="0.8" fill="#fff"/>
+        <path d="M51 24 L63 28 L51 33 Z" fill="#ff6b35" stroke="#c24a17" stroke-width="1.6" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div id="loadBar"><div id="loadFill"></div></div>
+  </div>
+</div>
+
+<div id="menu" class="hidden">
+  <div class="menu-inner">
+    <h1>FLAPPY BIRD</h1>
+    <div id="bestBadge">BEST 0</div>
+    <span class="seg menu-seg">
+      <button id="menuDiffEasy" type="button">Easy</button>
+      <button id="menuDiffNormal" type="button">Normal</button>
+      <button id="menuDiffHard" type="button">Hard</button>
+    </span>
+    <button id="playBtn" class="btn big" type="button">▶ Play</button>
+    <button id="menuSettingsBtn" class="btn" type="button">Settings</button>
+    <p class="hint">Tap to flap · Avoid the pipes</p>
+  </div>
+</div>
+
+<div id="pauseScr" class="screen hidden">
+  <div class="dim"></div>
+  <div class="card">
+    <h2>PAUSED</h2>
+    <div id="pauseSub" class="levelTag">Normal</div>
+    <button id="resumeBtn" class="btn big" type="button">Resume</button>
+    <button id="restartBtn" class="btn" type="button">Restart</button>
+    <button id="pauseSettingsBtn" class="btn" type="button">Settings</button>
+    <button id="homeBtnPause" class="btn" type="button">Home</button>
+  </div>
+</div>
+
+<div id="overScr" class="screen hidden">
+  <div class="dim"></div>
+  <div class="card">
+    <h2>GAME OVER</h2>
+    <div id="overLevel" class="levelTag">Normal</div>
+    <div><span id="newBest" class="badge hidden">NEW BEST!</span></div>
+    <div id="medal" class="medal">★</div>
+    <div id="medalName">No medal yet</div>
+    <div class="scoreRows">
+      <div>Score<br><b id="finalScore">0</b></div>
+      <div>Best<br><b id="finalBest">0</b></div>
+    </div>
+    <button id="retryBtn" class="btn big" type="button">Retry</button>
+    <button id="homeBtnOver" class="btn" type="button">Home</button>
+    <p class="hint">or tap anywhere to retry</p>
+  </div>
+</div>
+
+<div id="settingsScr" class="screen hidden">
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="sheet-head">
+      <button id="settingsBack" class="backBtn" type="button">‹ Back</button>
+      <h2>Settings</h2>
+    </div>
+    <div class="sheet-body">
+      <div class="sec">AUDIO</div>
+      <div class="row">
+        <span class="label">Sound</span>
+        <button id="setSound" class="switch on" type="button" role="switch" aria-label="Sound"></button>
+      </div>
+      <div class="row">
+        <span class="label">SFX Volume</span>
+        <input id="volRange" type="range" min="0" max="100" value="80" aria-label="SFX volume">
+        <span id="volVal" class="val">80%</span>
+      </div>
+      <div class="sec">FEEDBACK</div>
+      <div class="row">
+        <span><span class="label">Vibration</span><br><span class="sub">Score &amp; hit par</span></span>
+        <button id="setVib" class="switch on" type="button" role="switch" aria-label="Vibration"></button>
+      </div>
+      <div class="sec">GAMEPLAY</div>
+      <div class="row">
+        <span><span class="label">Difficulty</span><br><span class="sub">Applies next run</span></span>
+        <span class="seg">
+          <button id="diffEasy" type="button">Easy</button>
+          <button id="diffNormal" type="button">Normal</button>
+          <button id="diffHard" type="button">Hard</button>
+        </span>
+      </div>
+      <div class="row">
+        <span><span class="label">Screen On</span><br><span class="sub">Khelte time screen band nahi hogi</span></span>
+        <button id="setWake" class="switch on" type="button" role="switch" aria-label="Screen on"></button>
+      </div>
+      <div class="sec">APPEARANCE</div>
+      <div class="row">
+        <span class="label">Theme</span>
+        <span class="seg">
+          <button id="themeDay" type="button">Day</button>
+          <button id="themeNight" type="button">Night</button>
+        </span>
+      </div>
+      <div class="sec">DATA</div>
+      <div class="row"><span id="statBestLabel" class="label">Best Score</span><span id="statBest" class="val">0</span></div>
+      <div class="row"><span class="label">Games Played</span><span id="statGames" class="val">0</span></div>
+      <div class="row"><span class="label">Total Score</span><span id="statTotal" class="val">0</span></div>
+      <button id="resetBtn" class="btn danger" type="button">Reset Data</button>
+      <div class="sec">APP</div>
+      <button id="aboutBtn" class="rowbtn" type="button">How to Play &amp; About ›</button>
+    </div>
+  </div>
+</div>
+
+<div id="aboutScr" class="screen hidden">
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="sheet-head">
+      <button id="aboutBack" class="backBtn" type="button">‹ Back</button>
+      <h2>About</h2>
+    </div>
+    <div class="sheet-body">
+      <h3>How to Play</h3>
+      <ul>
+        <li>Tap, click or press Space to flap.</li>
+        <li>Fly through the gap in the pipes.</li>
+        <li>Don't hit the pipes or the ground.</li>
+        <li>Press the pause button anytime.</li>
+      </ul>
+      <p>Flappy Bird <span id="aboutVersion">v1.0</span> — Android 7.0 and above.<br>
+      No data leaves your phone: everything is saved locally.</p>
+      <button id="privacyBtn" class="btn" type="button">Privacy Policy</button>
+      <button id="termsBtn" class="btn" type="button">Terms and Conditions</button>
+      <button id="shareBtn" class="btn big" type="button">Share App</button>
+      <button id="rateBtn" class="btn" type="button">Rate App</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirmScr" class="screen hidden">
+  <div class="dim"></div>
+  <div class="card">
+    <h2>Reset everything?</h2>
+    <p>Best score, settings and stats will be cleared. This cannot be undone.</p>
+    <button id="confirmResetBtn" class="btn danger" type="button">Reset</button>
+    <button id="cancelResetBtn" class="btn" type="button">Cancel</button>
+  </div>
+</div>
+
+<div id="rotateScr" class="hidden">
+  <div>
+    <div class="phone-icon"></div>
+    <h2>Rotate your phone</h2>
+    <p>This game is played in portrait.</p>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+<script src="game.js"></script>
+</body>
+</html>
