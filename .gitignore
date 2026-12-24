@@ -1,0 +1,13 @@
+# Android / Gradle build output
+android/.gradle/
+android/**/build/
+android/local.properties
+android/apks/
+dist/
+
+# Signing secrets — kabhi commit mat karna, backup alag safe jagah rakho
+android/keystore.properties
+*.jks
+*.keystore
+
+node_modules/
